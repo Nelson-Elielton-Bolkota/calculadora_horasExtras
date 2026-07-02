@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -)",
+      "Bash(npm install *)",
+      "Bash(node server.js)",
+      "Bash(curl -s -o /dev/null -w \"GET / → %{http_code}\\\\n\" http://localhost:3000/)",
+      "Bash(curl -s -o /dev/null -w \"GET /lista → %{http_code}\\\\n\" http://localhost:3000/lista)",
+      "Bash(curl -s -X POST http://localhost:3000/api/salvar -H 'Content-Type: application/json' -d '{ *)",
+      "Bash(curl -s http://localhost:3000/api/lista)",
+      "Bash(curl -s -o /dev/null -w \"path traversal → %{http_code}\\\\n\" \"http://localhost:3000/api/arquivo/..%2F..%2Fserver.js\")",
+      "Bash(curl -s -X POST http://localhost:3000/api/salvar -H 'Content-Type: application/json' -d '{\"mes\":\"junho\"}')",
+      "Bash(kill %1)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000/)"
+    ]
+  }
+}

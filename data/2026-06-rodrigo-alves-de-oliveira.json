@@ -1,0 +1,35 @@
+{
+  "empregador": "C L PONTES SERVIÇOS FLORESTAIS LTDA",
+  "cnpj": "46.730.283/0001-28",
+  "empregado": "Rodrigo Alves de Oliveira",
+  "cpf": "",
+  "cargo": "Motorista",
+  "mes": "2026-06",
+  "dias": [
+    {
+      "dia": 1,
+      "entrada": "14:00",
+      "inicio_intervalo": "18:00",
+      "fim_intervalo": "19:00",
+      "saida": "23:52",
+      "observacao": "",
+      "calculado": {
+        "horas_relogio": "08:52",
+        "noturnas_relogio": "01:52",
+        "noturnas_convertidas": "02:08",
+        "jornada_computada": "09:08",
+        "horas_extras": "01:08"
+      }
+    }
+  ],
+  "totais": {
+    "horas_relogio": "08:52",
+    "noturnas_relogio": "01:52",
+    "noturnas_convertidas": "02:08",
+    "jornada_computada": "09:08",
+    "horas_extras": "01:08",
+    "dias_trabalhados": 1,
+    "dias_com_extra": 1,
+    "dias_com_noturno": 1
+  }
+}

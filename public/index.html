@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Folha de Ponto — Cálculo de Horas Extras</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo no-print">
+    <h1>Folha de Ponto — Cálculo de Horas (CLT)</h1>
+    <nav>
+      <a href="/lista">📁 Meses salvos</a>
+    </nav>
+  </header>
+
+  <h1 class="titulo-impressao only-print">Folha de Ponto — Demonstrativo de Horas</h1>
+
+  <section class="cabecalho">
+    <div class="campo">
+      <label for="empregador">Empregador</label>
+      <input type="text" id="empregador" placeholder="Razão social">
+    </div>
+    <div class="campo">
+      <label for="cnpj">CNPJ</label>
+      <input type="text" id="cnpj" placeholder="00.000.000/0000-00">
+    </div>
+    <div class="campo">
+      <label for="empregado">Empregado</label>
+      <input type="text" id="empregado" placeholder="Nome completo">
+    </div>
+    <div class="campo">
+      <label for="cpf">CPF</label>
+      <input type="text" id="cpf" placeholder="000.000.000-00">
+    </div>
+    <div class="campo">
+      <label for="cargo">Cargo</label>
+      <input type="text" id="cargo" placeholder="Ex.: Motorista">
+    </div>
+    <div class="campo">
+      <label for="mes">Mês/Ano</label>
+      <input type="month" id="mes">
+    </div>
+  </section>
+
+  <section class="acoes no-print">
+    <button id="btn-salvar" class="btn btn-primario">💾 Salvar mês</button>
+    <button id="btn-novo" class="btn">🗑 Novo mês</button>
+    <button id="btn-exportar" class="btn">⬇ Exportar JSON</button>
+    <button id="btn-imprimir" class="btn">🖨 Imprimir</button>
+    <span id="status-salvar" class="status"></span>
+  </section>
+
+  <section class="contadores" id="contadores">
+    Dias trabalhados: <strong id="cont-trabalhados">0</strong> ·
+    Dias com hora extra: <strong id="cont-extra">0</strong> ·
+    Dias com hora noturna: <strong id="cont-noturno">0</strong>
+  </section>
+
+  <div class="tabela-wrapper">
+    <table id="tabela-ponto">
+      <thead>
+        <tr>
+          <th>Dia</th>
+          <th>Entrada</th>
+          <th>Início<br>Intervalo</th>
+          <th>Fim<br>Intervalo</th>
+          <th>Saída</th>
+          <th>Horas<br>Relógio</th>
+          <th>Noturnas<br>Relógio<br><small>22h–5h</small></th>
+          <th class="col-noturna-conv">Noturnas<br>Convertidas<br><small>÷52,5min</small></th>
+          <th class="col-jornada">Jornada<br>Computada</th>
+          <th class="col-extra">Horas Extras<br><small>&gt;8h</small></th>
+          <th>Observação</th>
+        </tr>
+      </thead>
+      <tbody id="corpo-tabela"><!-- 31 linhas geradas pelo script --></tbody>
+      <tfoot>
+        <tr class="linha-totais">
+          <td colspan="5">TOTAIS</td>
+          <td><span id="tot-relogio">00:00</span><small id="tot-relogio-dec">0,00</small></td>
+          <td><span id="tot-noturnas">00:00</span><small id="tot-noturnas-dec">0,00</small></td>
+          <td class="col-noturna-conv"><span id="tot-convertidas">00:00</span><small id="tot-convertidas-dec">0,00</small></td>
+          <td class="col-jornada"><span id="tot-jornada">00:00</span><small id="tot-jornada-dec">0,00</small></td>
+          <td class="col-extra"><span id="tot-extras">00:00</span><small id="tot-extras-dec">0,00</small></td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <p class="legenda">
+    Hora noturna (22h00–05h00) reduzida: 52min30s de relógio = 1h trabalhada (CLT Art. 73).
+    Prolongamento após as 5h em jornada integralmente noturna também é noturno (Súmula 60 TST).
+    Horas extras = jornada computada acima de 8h/dia. Totais também em horas decimais.
+  </p>
+
+  <script src="calculos.js"></script>
+  <script>
+    'use strict';
+
+    var TOTAL_DIAS = 31;
+    var corpo = document.getElementById('corpo-tabela');
+    var resultados = new Array(TOTAL_DIAS).fill(null);
+
+    /* ---------- Montagem das 31 linhas ---------- */
+    function criaLinha(dia) {
+      var tr = document.createElement('tr');
+      tr.dataset.dia = dia;
+      tr.className = 'sem-horario';
+      tr.innerHTML =
+        '<td class="celula-dia"><span class="num-dia">' + dia + '</span>' +
+        '<div class="aviso-linha" hidden></div></td>' +
+        '<td><input type="time" class="inp" data-campo="entrada"></td>' +
+        '<td><input type="time" class="inp" data-campo="inicio_intervalo"></td>' +
+        '<td><input type="time" class="inp" data-campo="fim_intervalo"></td>' +
+        '<td><input type="time" class="inp" data-campo="saida"></td>' +
+        '<td class="calc" data-calc="horas_relogio"></td>' +
+        '<td class="calc" data-calc="noturnas_relogio"></td>' +
+        '<td class="calc col-noturna-conv" data-calc="noturnas_convertidas"></td>' +
+        '<td class="calc col-jornada" data-calc="jornada_computada"></td>' +
+        '<td class="calc col-extra" data-calc="horas_extras"></td>' +
+        '<td><input type="text" class="inp-obs" data-campo="observacao" placeholder=""></td>';
+      return tr;
+    }
+
+    for (var d = 1; d <= TOTAL_DIAS; d++) {
+      corpo.appendChild(criaLinha(d));
+    }
+
+    /* ---------- Leitura e cálculo de uma linha ---------- */
+    function leLinha(tr) {
+      var dados = { dia: parseInt(tr.dataset.dia, 10) };
+      tr.querySelectorAll('[data-campo]').forEach(function (inp) {
+        dados[inp.dataset.campo] = inp.value;
+      });
+      return dados;
+    }
+
+    function recalculaLinha(tr) {
+      var dados = leLinha(tr);
+      var r = Calculos.calculaDia(dados);
+      var idx = dados.dia - 1;
+      resultados[idx] = r;
+
+      // preenche as colunas calculadas
+      tr.querySelectorAll('[data-calc]').forEach(function (td) {
+        td.textContent = r.calculado ? r.calculado[td.dataset.calc] : '';
+      });
+
+      // destaque de extras > 0
+      var tdExtra = tr.querySelector('[data-calc="horas_extras"]');
+      tdExtra.classList.toggle('tem-extra', !!(r.calculado && Math.round(r.minutos.extras) > 0));
+
+      // linha cinza quando não há horário preenchido
+      var temHorario = !!(dados.entrada || dados.inicio_intervalo || dados.fim_intervalo || dados.saida);
+      tr.classList.toggle('sem-horario', !temHorario);
+
+      // aviso em vermelho na própria linha
+      var avisoDiv = tr.querySelector('.aviso-linha');
+      if (r.aviso) {
+        avisoDiv.textContent = r.aviso;
+        avisoDiv.hidden = false;
+        tr.classList.add('linha-aviso');
+      } else {
+        avisoDiv.hidden = true;
+        avisoDiv.textContent = '';
+        tr.classList.remove('linha-aviso');
+      }
+    }
+
+    /* ---------- Totais e contadores ---------- */
+    function atualizaTotais() {
+      var t = Calculos.calculaTotais(resultados);
+      document.getElementById('tot-relogio').textContent = t.formatado.horas_relogio;
+      document.getElementById('tot-noturnas').textContent = t.formatado.noturnas_relogio;
+      document.getElementById('tot-convertidas').textContent = t.formatado.noturnas_convertidas;
+      document.getElementById('tot-jornada').textContent = t.formatado.jornada_computada;
+      document.getElementById('tot-extras').textContent = t.formatado.horas_extras;
+
+      document.getElementById('tot-relogio-dec').textContent = t.decimal.horas_relogio;
+      document.getElementById('tot-noturnas-dec').textContent = t.decimal.noturnas_relogio;
+      document.getElementById('tot-convertidas-dec').textContent = t.decimal.noturnas_convertidas;
+      document.getElementById('tot-jornada-dec').textContent = t.decimal.jornada_computada;
+      document.getElementById('tot-extras-dec').textContent = t.decimal.horas_extras;
+
+      document.getElementById('cont-trabalhados').textContent = t.dias_trabalhados;
+      document.getElementById('cont-extra').textContent = t.dias_com_extra;
+      document.getElementById('cont-noturno').textContent = t.dias_com_noturno;
+      return t;
+    }
+
+    // cálculo em tempo real ao digitar
+    corpo.addEventListener('input', function (ev) {
+      var tr = ev.target.closest('tr');
+      if (!tr) return;
+      recalculaLinha(tr);
+      atualizaTotais();
+    });
+
+    /* ---------- Montagem do JSON completo ---------- */
+    function montaRegistro() {
+      var dias = [];
+      corpo.querySelectorAll('tr').forEach(function (tr) {
+        var dados = leLinha(tr);
+        var r = resultados[dados.dia - 1];
+        dias.push({
+          dia: dados.dia,
+          entrada: dados.entrada || '',
+          inicio_intervalo: dados.inicio_intervalo || '',
+          fim_intervalo: dados.fim_intervalo || '',
+          saida: dados.saida || '',
+          observacao: dados.observacao || '',
+          calculado: (r && r.calculado) || null
+        });
+      });
+      var t = atualizaTotais();
+      return {
+        empregador: document.getElementById('empregador').value.trim(),
+        cnpj: document.getElementById('cnpj').value.trim(),
+        empregado: document.getElementById('empregado').value.trim(),
+        cpf: document.getElementById('cpf').value.trim(),
+        cargo: document.getElementById('cargo').value.trim(),
+        mes: document.getElementById('mes').value,
+        dias: dias,
+        totais: {
+          horas_relogio: t.formatado.horas_relogio,
+          noturnas_relogio: t.formatado.noturnas_relogio,
+          noturnas_convertidas: t.formatado.noturnas_convertidas,
+          jornada_computada: t.formatado.jornada_computada,
+          horas_extras: t.formatado.horas_extras,
+          dias_trabalhados: t.dias_trabalhados,
+          dias_com_extra: t.dias_com_extra,
+          dias_com_noturno: t.dias_com_noturno
+        }
+      };
+    }
+
+    /* ---------- Preencher a tela a partir de um JSON ---------- */
+    function preencheRegistro(reg) {
+      document.getElementById('empregador').value = reg.empregador || '';
+      document.getElementById('cnpj').value = reg.cnpj || '';
+      document.getElementById('empregado').value = reg.empregado || '';
+      document.getElementById('cpf').value = reg.cpf || '';
+      document.getElementById('cargo').value = reg.cargo || '';
+      document.getElementById('mes').value = reg.mes || '';
+
+      (reg.dias || []).forEach(function (dia) {
+        var tr = corpo.querySelector('tr[data-dia="' + dia.dia + '"]');
+        if (!tr) return;
+        tr.querySelectorAll('[data-campo]').forEach(function (inp) {
+          inp.value = dia[inp.dataset.campo] || '';
+        });
+        recalculaLinha(tr);
+      });
+      atualizaTotais();
+    }
+
+    function limpaFormulario() {
+      ['empregador', 'cnpj', 'empregado', 'cpf', 'cargo', 'mes'].forEach(function (id) {
+        document.getElementById(id).value = '';
+      });
+      corpo.querySelectorAll('tr').forEach(function (tr) {
+        tr.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+        recalculaLinha(tr);
+      });
+      atualizaTotais();
+      history.replaceState(null, '', location.pathname);
+    }
+
+    /* ---------- Botões ---------- */
+    var status = document.getElementById('status-salvar');
+
+    function mostraStatus(msg, erro) {
+      status.textContent = msg;
+      status.classList.toggle('status-erro', !!erro);
+      clearTimeout(mostraStatus._t);
+      mostraStatus._t = setTimeout(function () { status.textContent = ''; }, 6000);
+    }
+
+    document.getElementById('btn-salvar').addEventListener('click', function () {
+      var registro = montaRegistro();
+      if (!registro.mes) return mostraStatus('Informe o Mês/Ano antes de salvar.', true);
+      if (!registro.empregado) return mostraStatus('Informe o nome do empregado antes de salvar.', true);
+
+      fetch('/api/salvar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(registro)
+      })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.j.erro || 'Erro ao salvar.');
+          mostraStatus('Salvo em data/' + res.j.arquivo);
+          history.replaceState(null, '', '?arquivo=' + encodeURIComponent(res.j.arquivo));
+        })
+        .catch(function (e) { mostraStatus(e.message, true); });
+    });
+
+    document.getElementById('btn-novo').addEventListener('click', function () {
+      if (confirm('Limpar todos os campos e começar um novo mês?')) limpaFormulario();
+    });
+
+    document.getElementById('btn-exportar').addEventListener('click', function () {
+      var registro = montaRegistro();
+      var nome = (registro.mes || 'ponto') + '-' + (registro.empregado || 'sem-nome')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '.json';
+      var blob = new Blob([JSON.stringify(registro, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = nome;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+    });
+
+    document.getElementById('btn-imprimir').addEventListener('click', function () {
+      window.print();
+    });
+
+    /* ---------- Carregamento via ?arquivo=nome ---------- */
+    var params = new URLSearchParams(location.search);
+    var arquivo = params.get('arquivo');
+    if (arquivo) {
+      fetch('/api/arquivo/' + encodeURIComponent(arquivo))
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.j.erro || 'Erro ao carregar.');
+          preencheRegistro(res.j);
+          mostraStatus('Arquivo carregado: ' + arquivo);
+        })
+        .catch(function (e) { mostraStatus(e.message, true); });
+    }
+
+    atualizaTotais();
+  </script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meses salvos — Folha de Ponto</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Meses salvos</h1>
+    <nav>
+      <a href="/">← Voltar ao lançamento</a>
+    </nav>
+  </header>
+
+  <ul id="lista" class="lista-arquivos">
+    <li class="lista-vazia">Carregando…</li>
+  </ul>
+
+  <script>
+    'use strict';
+    var ul = document.getElementById('lista');
+
+    function formataMes(mes) {
+      var m = String(mes || '').match(/^(\d{4})-(\d{2})$/);
+      if (!m) return mes || '';
+      var nomes = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+        'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+      return (nomes[parseInt(m[2], 10) - 1] || m[2]) + '/' + m[1];
+    }
+
+    fetch('/api/lista')
+      .then(function (r) { return r.json(); })
+      .then(function (itens) {
+        ul.innerHTML = '';
+        if (!itens.length) {
+          ul.innerHTML = '<li class="lista-vazia">Nenhum mês salvo ainda. ' +
+            '<a href="/">Lançar o primeiro</a>.</li>';
+          return;
+        }
+        itens.forEach(function (item) {
+          var li = document.createElement('li');
+          var a = document.createElement('a');
+          a.href = '/?arquivo=' + encodeURIComponent(item.arquivo);
+          a.className = 'item-arquivo';
+
+          var info = document.createElement('span');
+          info.className = 'item-info';
+          info.innerHTML = '<strong></strong><small></small>';
+          info.querySelector('strong').textContent = item.empregado;
+          info.querySelector('small').textContent =
+            formataMes(item.mes) + ' · ' + item.dias_trabalhados + ' dia(s) trabalhado(s)';
+
+          var extras = document.createElement('span');
+          extras.className = 'item-extras';
+          extras.innerHTML = '<small>Horas extras</small><strong></strong>';
+          extras.querySelector('strong').textContent = item.horas_extras || '00:00';
+
+          a.appendChild(info);
+          a.appendChild(extras);
+          li.appendChild(a);
+          ul.appendChild(li);
+        });
+      })
+      .catch(function () {
+        ul.innerHTML = '<li class="lista-vazia">Erro ao carregar a lista de arquivos.</li>';
+      });
+  </script>
+</body>
+</html>
